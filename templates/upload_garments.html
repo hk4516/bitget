@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가상 피팅 - 옷 업로드</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>옷 업로드 ({{ '상의/하의' if mode == 'separate' else '레퍼런스' }})</h1>
+
+        <form action="{{ url_for('generate') }}" method="post" enctype="multipart/form-data">
+
+            {% if mode == 'separate' %}
+                <div class="upload-group">
+                    <div class="upload-area">
+                        <label for="top_image">상의 이미지</label>
+                        <input type="file" name="top_image" id="top_image" accept="image/*" required>
+                    </div>
+                    <div class="upload-area">
+                        <label for="bottom_image">하의 이미지</label>
+                        <input type="file" name="bottom_image" id="bottom_image" accept="image/*" required>
+                    </div>
+                </div>
+            {% else %}
+                <div class="upload-area">
+                    <label for="reference_image">레퍼런스 이미지</label>
+                    <input type="file" name="reference_image" id="reference_image" accept="image/*" required>
+                    <p class="hint">모델에게 입히고 싶은 스타일의 이미지를 올려주세요.</p>
+                </div>
+            {% endif %}
+
+            <button type="submit" class="btn primary">피팅 시작 (이미지 생성)</button>
+        </form>
+
+        <a href="{{ url_for('select_mode') }}" class="back-link">뒤로 가기</a>
+    </div>
+
+    <!-- Loading overlay (optional) -->
+    <div id="loading" style="display:none;">
+        <p>AI가 이미지를 생성 중입니다... 잠시만 기다려주세요.</p>
+    </div>
+
+    <script>
+        document.querySelector('form').addEventListener('submit', function() {
+            document.getElementById('loading').style.display = 'block';
+        });
+    </script>
+</body>
+</html>
