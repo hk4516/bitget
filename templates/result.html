@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가상 피팅 - 결과</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container result-container">
+        <h1>피팅 결과</h1>
+
+        <div class="image-wrapper">
+            <img src="{{ url_for('static', filename='results/' + image_file) }}" alt="Generated Image" id="resultImage" class="clickable-image">
+            <p class="hint">이미지를 클릭하면 확대됩니다.</p>
+        </div>
+
+        <div class="actions">
+            <a href="{{ url_for('static', filename='results/' + image_file) }}" download="fitting_result.png" class="btn download-btn">이미지 다운로드</a>
+        </div>
+
+        <div class="navigation-buttons">
+            <a href="{{ url_for('upload_garments', mode=session['mode']) }}" class="btn secondary">옷 다시 업로드하기</a>
+            <a href="{{ url_for('index') }}" class="btn secondary">처음부터 다시</a>
+            <a href="{{ url_for('rerun') }}" class="btn secondary">최종이미지 Rerun</a>
+        </div>
+    </div>
+
+    <!-- Zoom Modal -->
+    <div id="imageModal" class="modal">
+        <span class="close">&times;</span>
+        <img class="modal-content" id="img01">
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
