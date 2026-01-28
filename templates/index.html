@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zigzag Review Gallery Viewer</title>
+    <style>
+        body { font-family: sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; }
+        h1 { text-align: center; }
+        .input-group { display: flex; justify-content: center; margin-bottom: 20px; }
+        input[type="text"] { width: 60%; padding: 10px; font-size: 16px; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; background-color: #ff3b72; color: white; border: none; }
+        button:disabled { background-color: #ccc; }
+        .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+        .gallery img { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .loading { text-align: center; display: none; }
+        .error { color: red; text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>Zigzag Review Gallery Viewer</h1>
+    <div class="input-group">
+        <input type="text" id="urlInput" placeholder="Enter Zigzag Review URL (e.g., https://zigzag.kr/review/gallery/...)">
+        <button onclick="fetchImages()">View Gallery</button>
+    </div>
+    <div id="loading" class="loading">Loading images...</div>
+    <div id="error" class="error"></div>
+    <div id="gallery" class="gallery"></div>
+
+    <script>
+        async function fetchImages() {
+            const url = document.getElementById('urlInput').value;
+            const gallery = document.getElementById('gallery');
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+
+            if (!url) {
+                alert('Please enter a URL');
+                return;
+            }
+
+            gallery.innerHTML = '';
+            error.textContent = '';
+            loading.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/scrape', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    if (data.images && data.images.length > 0) {
+                        data.images.forEach(imgSrc => {
+                            const img = document.createElement('img');
+                            img.src = imgSrc;
+                            img.loading = 'lazy';
+                            gallery.appendChild(img);
+                        });
+                    } else {
+                        error.textContent = 'No images found.';
+                    }
+                } else {
+                    error.textContent = data.error || 'Failed to fetch images';
+                }
+            } catch (err) {
+                error.textContent = 'An error occurred: ' + err.message;
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
