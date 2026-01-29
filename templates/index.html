@@ -15,6 +15,7 @@
 
         /* Stats Section */
         .stats-container { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: none; }
+        .option-select { margin-bottom: 20px; padding: 10px; font-size: 16px; width: 100%; max-width: 400px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
         .stat-box { padding: 15px; background: #f9f9f9; border-radius: 4px; }
         .stat-box h3 { margin-top: 0; border-bottom: 2px solid #ff3b72; padding-bottom: 5px; display: inline-block; }
@@ -112,6 +113,9 @@
     <!-- Stats Section -->
     <div id="statsSection" class="stats-container">
         <h2>Review Statistics</h2>
+        <select id="optionSelect" class="option-select" onchange="updateStatsDisplay()">
+            <option value="Overall">Overall</option>
+        </select>
         <div class="stats-grid" id="statsGrid">
             <!-- Populated by JS -->
         </div>
@@ -130,12 +134,14 @@
         const modal = document.getElementById("myModal");
         const modalImg = document.getElementById("img01");
         const downloadLink = document.getElementById("downloadLink");
+        let currentStatsData = null;
 
         async function fetchImages() {
             const url = document.getElementById('urlInput').value;
             const gallery = document.getElementById('gallery');
             const statsSection = document.getElementById('statsSection');
             const statsGrid = document.getElementById('statsGrid');
+            const optionSelect = document.getElementById('optionSelect');
             const loading = document.getElementById('loading');
             const error = document.getElementById('error');
             const btn = document.getElementById('fetchBtn');
@@ -147,6 +153,7 @@
 
             gallery.innerHTML = '';
             statsGrid.innerHTML = '';
+            optionSelect.innerHTML = '<option value="Overall">Overall</option>';
             statsSection.style.display = 'none';
             error.textContent = '';
             loading.style.display = 'block';
@@ -162,9 +169,24 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    // Display Stats
-                    if (data.stats) {
-                        displayStats(data.stats);
+                    // Store data globally
+                    currentStatsData = data.stats_by_option;
+
+                    // Setup Stats UI
+                    if (currentStatsData) {
+                        statsSection.style.display = 'block';
+
+                        // Populate Dropdown
+                        const options = Object.keys(currentStatsData).filter(k => k !== 'Overall').sort();
+                        options.forEach(opt => {
+                            const optionEl = document.createElement('option');
+                            optionEl.value = opt;
+                            optionEl.textContent = `${opt} (${currentStatsData[opt].count})`;
+                            optionSelect.appendChild(optionEl);
+                        });
+
+                        // Initial Display (Overall)
+                        displayStats('Overall');
                     }
 
                     // Display Images
@@ -197,10 +219,18 @@
             }
         }
 
-        function displayStats(stats) {
+        function updateStatsDisplay() {
+            const selectedOption = document.getElementById('optionSelect').value;
+            displayStats(selectedOption);
+        }
+
+        function displayStats(optionKey) {
             const grid = document.getElementById('statsGrid');
             grid.innerHTML = '';
-            document.getElementById('statsSection').style.display = 'block';
+
+            if (!currentStatsData || !currentStatsData[optionKey]) return;
+
+            const stats = currentStatsData[optionKey];
 
             // Helper to create a stat box
             const createBox = (title, data) => {
@@ -242,15 +272,19 @@
                 box.className = 'stat-box';
                 box.innerHTML = '<h3>Averages</h3>';
 
-                if (stats.body_stats.heights.length > 0) {
+                let hasData = false;
+                if (stats.body_stats.heights && stats.body_stats.heights.length > 0) {
                     const avgH = Math.round(stats.body_stats.heights.reduce((a,b)=>a+b,0) / stats.body_stats.heights.length);
                     box.innerHTML += `<div>Avg Height: <strong>${avgH}cm</strong></div>`;
+                    hasData = true;
                 }
-                if (stats.body_stats.weights.length > 0) {
+                if (stats.body_stats.weights && stats.body_stats.weights.length > 0) {
                     const avgW = Math.round(stats.body_stats.weights.reduce((a,b)=>a+b,0) / stats.body_stats.weights.length);
                     box.innerHTML += `<div>Avg Weight: <strong>${avgW}kg</strong></div>`;
+                    hasData = true;
                 }
-                box.innerHTML += `<div>Reviews Scanned: <strong>${stats.total_reviews_scanned}</strong></div>`;
+                box.innerHTML += `<div>Review Count: <strong>${stats.count}</strong></div>`;
+
                 grid.appendChild(box);
             }
         }

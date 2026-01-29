@@ -2,7 +2,7 @@ from flask import Flask, render_template, request, jsonify
 from playwright.sync_api import sync_playwright
 import time
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 app = Flask(__name__)
 
@@ -73,46 +73,18 @@ def scrape_data_with_playwright(url):
 
             # --- Extract Review Metadata ---
             print("Extracting review metadata...")
-            # We select all review containers. Assuming they have data-review-feed-index
             review_elements = page.query_selector_all('div[data-review-feed-index]')
 
             for review_el in review_elements:
                 review_info = {}
 
-                # Helper to extract text from a sibling of a label
-                def get_text_for_label(label_text):
-                    # Find element containing the label
-                    # We use XPath to find text node "Label" then go up to parent, then find sibling
-                    # or just traverse the text content of the container
-                    try:
-                        # Find a div that contains exactly the label text
-                        # This is tricky with simple selectors.
-                        # Let's get the inner text of the whole review element and parse it,
-                        # OR use more specific locators if possible.
-                        # Using JS evaluation is often easier for this structure
-                        pass
-                    except:
-                        pass
-
-                # Let's use evaluate on the element to get structured text
-                # We look for specific blocks based on the HTML structure analysis
-
                 # 1. Body Info (Info)
-                # Look for "정보" text and get following spans
                 body_info = review_el.evaluate("""el => {
-                    const spans = Array.from(el.querySelectorAll('span'));
-                    // The body info usually appears in a group of spans like "155cm", "47kg"
-                    // We can heuristically find them or look for the "정보" label parent
-
-                    // Strategy: Find element with text "정보", then look in its parent/siblings
                     const allDivs = Array.from(el.querySelectorAll('div'));
                     const infoLabel = allDivs.find(d => d.innerText === '정보');
                     if (infoLabel) {
-                        // The values are usually in a sibling div
                         const parent = infoLabel.parentElement;
                         if (parent) {
-                             const valueContainer = parent.querySelector('div span').parentElement;
-                             // Or just get all text from parent and filter
                              return parent.innerText.replace('정보', '').trim();
                         }
                     }
@@ -127,8 +99,6 @@ def scrape_data_with_playwright(url):
                         const allDivs = Array.from(el.querySelectorAll('div'));
                         const label = allDivs.find(d => d.innerText === '{attr}');
                         if (label) {{
-                            // The structure is typically: <div>Label</div> <div>Value</div> wrapped in a flex container
-                            // So we check the next sibling or the parent text
                             const parent = label.parentElement;
                             if (parent) {{
                                 return parent.innerText.replace('{attr}', '').trim();
@@ -140,6 +110,7 @@ def scrape_data_with_playwright(url):
                         review_info[attr] = val
 
                 # 3. Options
+                # Important: Extract the full option string to use as a key
                 option_val = review_el.evaluate("""el => {
                     const allDivs = Array.from(el.querySelectorAll('div'));
                     const label = allDivs.find(d => d.innerText === '옵션');
@@ -150,7 +121,8 @@ def scrape_data_with_playwright(url):
                     return null;
                 }""")
                 if option_val:
-                    review_info['option'] = option_val
+                    # Clean up option string (replace newlines with spaces for consistent keys)
+                    review_info['option'] = option_val.replace('\n', ' ')
 
                 if review_info:
                     reviews_data.append(review_info)
@@ -158,51 +130,60 @@ def scrape_data_with_playwright(url):
         finally:
             browser.close()
 
-    # --- Aggregate Statistics ---
-    stats = {
-        'total_reviews_scanned': len(reviews_data),
-        'attributes': {
-            '사이즈': Counter(),
-            '퀄리티': Counter(),
-            '착용감': Counter()
-        },
-        'options': Counter(),
-        'body_stats': {
-            'heights': [],
-            'weights': []
+    # --- Aggregate Statistics per Option ---
+    # Structure:
+    # {
+    #   'Overall': { ... },
+    #   'Option A': { ... },
+    #   'Option B': { ... }
+    # }
+
+    # Helper to init stats object
+    def init_stats_obj():
+        return {
+            'count': 0,
+            'attributes': {
+                '사이즈': Counter(),
+                '퀄리티': Counter(),
+                '착용감': Counter()
+            },
+            'body_stats': {
+                'heights': [],
+                'weights': []
+            }
         }
-    }
+
+    stats_by_option = defaultdict(init_stats_obj)
+    overall_key = 'Overall' # Global stats
 
     for r in reviews_data:
-        # Attributes
-        for key in ['사이즈', '퀄리티', '착용감']:
-            if key in r and r[key]:
-                stats['attributes'][key][r[key]] += 1
-
-        # Options
+        # Determine the keys to update (always Overall, plus specific option if exists)
+        keys_to_update = [overall_key]
         if 'option' in r and r['option']:
-            # Option string might be complex, simplify if needed or keep full string
-            # e.g., "Color: Black\nSize: M" -> just keep unique string
-            stats['options'][r['option'].replace('\n', ' ')] += 1
+            keys_to_update.append(r['option'])
 
-        # Body Info parsing (heuristic)
-        if 'body_info' in r and r['body_info']:
-            # Expected format list: ['155cm', '47kg', ...]
-            # The JS extraction might return a single string or list depending on implementation
-            # Currently it returns a list of strings if split by \n
-            raw_info = r['body_info']
-            for item in raw_info:
-                # Find height
-                h_match = re.search(r'(\d{3})cm', item)
-                if h_match:
-                    stats['body_stats']['heights'].append(int(h_match.group(1)))
+        for key in keys_to_update:
+            target = stats_by_option[key]
+            target['count'] += 1
 
-                # Find weight
-                w_match = re.search(r'(\d{2,3})kg', item)
-                if w_match:
-                    stats['body_stats']['weights'].append(int(w_match.group(1)))
+            # Attributes
+            for attr in ['사이즈', '퀄리티', '착용감']:
+                if attr in r and r[attr]:
+                    target['attributes'][attr][r[attr]] += 1
 
-    return {'images': images, 'stats': stats}
+            # Body Info
+            if 'body_info' in r and r['body_info']:
+                raw_info = r['body_info']
+                for item in raw_info:
+                    h_match = re.search(r'(\d{3})cm', item)
+                    if h_match:
+                        target['body_stats']['heights'].append(int(h_match.group(1)))
+
+                    w_match = re.search(r'(\d{2,3})kg', item)
+                    if w_match:
+                        target['body_stats']['weights'].append(int(w_match.group(1)))
+
+    return {'images': images, 'stats_by_option': stats_by_option}
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
