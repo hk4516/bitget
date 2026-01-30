@@ -10,6 +10,7 @@
         .card { margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         .status-up { color: red; font-weight: bold; }
         .status-down { color: blue; font-weight: bold; }
+        .discord-status { font-size: 0.9em; color: #7289da; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -17,7 +18,7 @@
         <div class="container">
             <a class="navbar-brand" href="#">🤖 Bithumb AI Trader</a>
             <span class="navbar-text text-white">
-                {{ current_time }}
+                <span class="discord-status">Discord Bot Active</span> | {{ current_time }}
             </span>
         </div>
     </nav>
@@ -44,9 +45,10 @@
             </div>
             <div class="col-md-4">
                 <div class="card text-center">
-                    <div class="card-header">Orderbook Ratio (Bid/Ask)</div>
+                    <div class="card-header">Strategy Confidence</div>
                     <div class="card-body">
-                        <h2 class="card-title">{{ orderbook_ratio }}</h2>
+                        <h2 class="card-title">{{ "{:.0f}%".format(strategy.min_confidence * 100) }}</h2>
+                        <small class="text-muted">Target: +{{ strategy.target_profit }}% | Stop: {{ strategy.stop_loss }}%</small>
                     </div>
                 </div>
             </div>
@@ -56,9 +58,9 @@
         <div class="row">
             <div class="col-md-12">
                 <div class="card">
-                    <div class="card-header bg-info text-white">🧠 AI Insights</div>
+                    <div class="card-header bg-info text-white">🧠 AI Insights & Self-Learning</div>
                     <div class="card-body">
-                        <h5>Recent Learning / Status</h5>
+                        <h5>Recent Performance</h5>
                         <div class="alert alert-secondary">
                             {{ learning_status }}
                         </div>
