@@ -7,7 +7,9 @@ import os
 import ta
 import pandas as pd
 import hashlib
+import threading
 from urllib.parse import urlencode
+from flask import Flask, render_template
 from google import genai
 from google.genai import types
 
@@ -373,7 +375,37 @@ def print_statistics():
     )
 
 # ==========================================
-# [4] 실행
+# [4] 웹 서버 (Flask)
+# ==========================================
+app = Flask(__name__)
+
+@app.route("/")
+def index():
+    krw, coin = bithumb.get_balance()
+    current_price = bithumb.get_current_price()
+    history = load_history()
+
+    orderbook_ratio = 0
+    if GLOBAL_STATE['orderbook']:
+        orderbook_ratio = GLOBAL_STATE['orderbook'].get('ratio', 0)
+
+    return render_template(
+        "dashboard.html",
+        current_time=time.strftime("%Y-%m-%d %H:%M:%S"),
+        krw_balance=krw,
+        btc_balance=coin,
+        current_price=current_price,
+        orderbook_ratio=orderbook_ratio,
+        learning_status=GLOBAL_STATE['learning'],
+        news_summary=GLOBAL_STATE['news'],
+        history=history
+    )
+
+def run_flask():
+    app.run(host='0.0.0.0', port=5000, debug=False, use_reloader=False)
+
+# ==========================================
+# [5] 실행
 # ==========================================
 def run_scheduler():
     print("=== 빗썸 AI 자동매매 (성적표 기능 탑재) ===")
@@ -389,4 +421,9 @@ def run_scheduler():
         time.sleep(1)
 
 if __name__ == "__main__":
+    # 웹 서버 스레드 시작
+    t = threading.Thread(target=run_flask)
+    t.daemon = True
+    t.start()
+
     run_scheduler()
