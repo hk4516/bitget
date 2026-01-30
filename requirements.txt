@@ -1,0 +1,5 @@
+pyjwt
+requests
+ta
+pandas
+google-genai
