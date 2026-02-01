@@ -1,0 +1,7 @@
+pyjwt
+requests
+ta
+pandas
+google-genai
+discord.py
+flask
